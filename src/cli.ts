@@ -1,3 +1,5 @@
+import { writeFile } from "node:fs/promises";
+import { renderTrendChart } from "./trend-chart.js";
 import { AdMobClient } from "./admob.js";
 import { loadConfig } from "./config.js";
 import { authorize, authorizedClient } from "./oauth.js";
@@ -18,7 +20,7 @@ if (command === "demo") {
     [300_000, 96, 270_000, 460], [161_000, 83, 286_000, 492],
     [580_000, 160, 360_000, 500],
   ] as const;
-  console.log(formatMessage({
+  const demo = {
     date: { year: 2026, month: 9, day: 17 },
     currencyCode: "USD",
     weeklyStartDate: { year: 2026, month: 9, day: 11 },
@@ -30,12 +32,15 @@ if (command === "demo") {
     cumulativeEarningsMicros: 72_430_000,
     payoutTargetMicros: 100_000_000,
     apps: [
-      { ...app("Android", 480_000, 60), adUnitName: "기록 완료 전면" },
-      { ...app("iOS", 240_000, 300), adUnitName: "홈 배너" },
-      { ...app("iOS", 120_000, 200), adUnitName: "상세 배너" },
-      { ...app("Android", 100_000, 100), adUnitName: "홈 배너" },
+      { ...app("Android", 480_000, 60), adUnitName: "기록 완료 전면", clicks: 6, matchedRequests: 80, adRequests: 100 },
+      { ...app("iOS", 240_000, 300), adUnitName: "홈 배너", clicks: 9, matchedRequests: 350, adRequests: 400 },
+      { ...app("iOS", 120_000, 200), adUnitName: "상세 배너", clicks: 3, matchedRequests: 220, adRequests: 240 },
+      { ...app("Android", 100_000, 100), adUnitName: "홈 배너", clicks: 2, matchedRequests: 120, adRequests: 160 },
     ],
-  }));
+  };
+  console.log(formatMessage(demo));
+  const chartPath = process.argv[3];
+  if (chartPath) await writeFile(chartPath, new Uint8Array(await (await renderTrendChart(demo)).arrayBuffer()));
 } else if (command === "auth") {
   const config = await loadConfig(configPath);
   await authorize(config.oauthClientFile, config.oauthTokenFile);

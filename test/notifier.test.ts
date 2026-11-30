@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DiscordNotifier, formatMessage } from "../src/notifier.js";
+import { weeklyPoints } from "../src/trend-chart.js";
 
 const notification = {
   date: { year: 2026, month: 9, day: 3 },
@@ -14,15 +15,15 @@ const notification = {
   cumulativeEarningsMicros: 72_430_000_000,
   payoutTargetMicros: 100_000_000_000,
   apps: [
-    { appId: "b", appName: "여비 - iOS", platform: "iOS", earningsMicros: 4_220_000_000, impressions: 6_120 },
-    { appId: "a", appName: "여비 - Android", platform: "Android", earningsMicros: 8_210_000_000, impressions: 12_300 },
+    { appId: "b", appName: "여비 - iOS", platform: "iOS", earningsMicros: 4_220_000_000, impressions: 6_120, clicks: 0 },
+    { appId: "a", appName: "여비 - Android", platform: "Android", earningsMicros: 8_210_000_000, impressions: 12_300, clicks: 123 },
   ],
 };
 
 test("지면 수익순으로 표시하고 계정과 플랫폼의 eCPM은 합계로 계산한다", () => {
   const apps = notification.apps.map((row) => ({ ...row, adUnitName: "홈 배너" }));
   const message = formatMessage({ ...notification, apps });
-  assert.match(message, /예상 수익 \*\*₩12,430\*\* · 노출 18,420회 · eCPM ₩675/);
+  assert.match(message, /## 주요 지표\n- 예상 수익 \*\*₩12,430\*\*\n- impression 18,420회\n- click 123회\n- eCPM ₩675/);
   assert.match(message, /1\. 홈 배너 \(Android\) · \*\*₩8,210\*\*/);
   assert.match(message, /2\. 홈 배너 \(iOS\) · \*\*₩4,220\*\*/);
   assert.match(message, /Android · .*eCPM ₩667 \(7일 eCPM ₩600\)/);
@@ -38,30 +39,38 @@ test("날짜 순으로 7칸을 채우고 누락된 날과 노출 0회를 구분�
     { ...row, date: "20260828", impressions: 0, earningsMicros: 0 },
     { ...row, date: "20260830", impressions: 3, earningsMicros: 4_000_000 },
   ];
-  const message = formatMessage({ ...notification, weeklyApps });
-  assert.match(message, /수익 `▁·▅···█`  합계 ₩12/);
-  assert.match(message, /eCPM `··▁···█`  기간 eCPM ₩3,000/);
+  const points = weeklyPoints({ ...notification, weeklyApps });
+  assert.deepEqual(points.map(p => p.revenue), [0, null, 4, null, null, null, 8]);
+  assert.deepEqual(points.map(p => p.ecpm), [null, null, 4000 / 3, null, null, null, 8000]);
 });
 
 test("상위 5개 뒤에는 나머지 지면 합계와 가중 eCPM을 표시한다", () => {
   const apps = Array.from({ length: 7 }, (_, index) => ({
     ...notification.apps[0]!, adUnitName: "긴_이름".repeat(100), impressions: index + 1,
     earningsMicros: (index + 1) * 1_000_000,
+    clicks: index, matchedRequests: 4 + index, adRequests: 7 + index,
   }));
   const message = formatMessage({ ...notification, apps });
   assert.match(message, /기타 2개 지면 · \*\*₩3\*\* · 노출 3회 · eCPM ₩1,000/);
+  assert.match(message, /기타 2개 지면[^\n]+\n   CTR 33.33% · Show rate 33.33% · Match rate 60.00%/);
   assert.ok(message.length <= 2000);
 });
 
-test("Discord 웹훅에 content 본문을 전송한다", async () => {
-  let body = "";
+test("Discord 웹훅에 본문과 PNG를 한 요청으로 전송한다", async () => {
   const fetcher = async (_url: string | URL | Request, init?: RequestInit) => {
-    body = String(init?.body);
+    const request = new Request("https://example.test/webhook", init);
+    const form = await request.formData();
+    const body = JSON.parse(String(form.get("payload_json")));
+    assert.match(body.content, /AdMob 일일 수익/);
+    assert.deepEqual(body.allowed_mentions, { parse: [] });
+    const file = form.get("files[0]");
+    assert.ok(file instanceof File);
+    assert.equal(file.name, body.attachments[0].filename);
+    assert.equal(file.type, "image/png");
+    assert.deepEqual([...new Uint8Array(await file.slice(0, 8).arrayBuffer())], [137, 80, 78, 71, 13, 10, 26, 10]);
     return new Response(null, { status: 204 });
   };
   await new DiscordNotifier("https://example.test/webhook", fetcher).send(notification);
-
-  assert.match(JSON.parse(body).content, /AdMob 일일 수익/);
 });
 
 test("Discord가 오류를 반환하면 전송 실패로 처리한다", async () => {
@@ -82,4 +91,11 @@ test("보고서에 행이 있으면 데이터 없음 경고를 넣지 않는다"
   const message = formatMessage(notification);
 
   assert.doesNotMatch(message, /데이터가 없습니다/);
+});
+
+test("분모가 0이거나 지표가 누락되면 해당 비율만 비워 둔다", () => {
+  const base = notification.apps[0]!;
+  const row = { ...base, impressions: 0, clicks: 0, matchedRequests: 0, adRequests: 10 };
+  assert.match(formatMessage({ ...notification, apps: [row] }), /CTR — · Show rate — · Match rate 0.00%/);
+  assert.match(formatMessage({ ...notification, apps: [base] }), /CTR 0.00% · Show rate — · Match rate —/);
 });

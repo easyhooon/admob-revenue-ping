@@ -14,6 +14,9 @@ export interface AccountInfo {
 }
 
 export interface AppRevenue {
+  clicks?: number;
+  matchedRequests?: number;
+  adRequests?: number;
   adUnitName?: string;
   date?: string; // AdMob DATE dimension, YYYYMMDD
   appId: string;
@@ -76,7 +79,9 @@ export class AdMobClient {
         reportSpec: {
           dateRange: { startDate, endDate },
           dimensions,
-          metrics: ["ESTIMATED_EARNINGS", "IMPRESSIONS"],
+          metrics: dimensions.includes("AD_UNIT")
+            ? ["ESTIMATED_EARNINGS", "IMPRESSIONS", "CLICKS", "MATCHED_REQUESTS", "AD_REQUESTS"]
+            : ["ESTIMATED_EARNINGS", "IMPRESSIONS"],
           localizationSettings: { currencyCode, languageCode: "ko-KR" },
         },
       },
@@ -121,6 +126,9 @@ export function parseReport(envelopes: ReportEnvelope[]): AppRevenue[] {
         adUnitName: row.dimensionValues.AD_UNIT.displayLabel || row.dimensionValues.AD_UNIT.value || "이름 없는 지면",
       }),
       ...(row.dimensionValues?.DATE?.value && { date: row.dimensionValues.DATE.value }),
+      ...(row.metricValues?.CLICKS && { clicks: metricNumber(row.metricValues.CLICKS, "integer") }),
+      ...(row.metricValues?.MATCHED_REQUESTS && { matchedRequests: metricNumber(row.metricValues.MATCHED_REQUESTS, "integer") }),
+      ...(row.metricValues?.AD_REQUESTS && { adRequests: metricNumber(row.metricValues.AD_REQUESTS, "integer") }),
       appId: app?.value ?? "unknown",
       appName: app?.displayLabel ?? app?.value ?? "알 수 없는 앱",
       platform: platform?.displayLabel ?? platform?.value ?? "알 수 없는 플랫폼",
