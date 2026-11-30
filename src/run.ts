@@ -30,5 +30,5 @@ export async function runOnce(
   const notification = await collectNotification(config, client, account, date);
   await notifier.send(notification);
   await store.markSent(key);
-  return { date: key, sent: true, appCount: notification.apps.length };
+  return { date: key, sent: true, appCount: new Set(notification.apps.map((row) => row.appId)).size };
 }

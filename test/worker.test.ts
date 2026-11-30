@@ -87,11 +87,14 @@ async function fixture(options: FixtureOptions = {}) {
     if (!spec.dimensions) {
       return Response.json([{ header: {} }, { row: { metricValues: { ESTIMATED_EARNINGS: { microsValue: "42000000000" } } } }, { footer: {} }]);
     }
+    const daily = spec.dimensions.includes("AD_UNIT");
+    assert.deepEqual(spec.dimensions, daily ? ["AD_UNIT", "PLATFORM"] : ["DATE", "PLATFORM"]);
+    const breakdown = daily ? { AD_UNIT: { value: "unit", displayLabel: "피드 배너" } } : { DATE: { value: "20261125" } };
     return Response.json([
       { header: {} },
       {
         row: {
-          dimensionValues: { APP: { value: "a", displayLabel: "테스트 앱 - 부제" }, PLATFORM: { value: "Android" } },
+          dimensionValues: { ...breakdown, APP: { value: "a", displayLabel: "테스트 앱 - 부제" }, PLATFORM: { value: "Android" } },
           metricValues: { ESTIMATED_EARNINGS: { microsValue: "1000000000" }, IMPRESSIONS: { integerValue: "100" } },
         },
       },
@@ -108,7 +111,9 @@ test("계정마다 전날 수익을 한 번 보내고, 같은 날 다시 실행�
   assert.deepEqual(await runAdMobWorker(f.env, f.fetcher, NOW), { 여비: "sent", 반다라트: "sent" });
   assert.equal(f.sent.length, 2);
   assert.match(f.sent[0]!.content, /AdMob 일일 수익 — 11월 25일/);
-  assert.match(f.sent[0]!.content, /최근 7일 eCPM \(2026-11-19~2026-11-25\)/);
+  assert.match(f.sent[0]!.content, /피드 배너 \(Android\)/);
+  assert.match(f.sent[0]!.content, /최근 7일 추이 · 11\/19 → 11\/25/);
+  assert.match(f.sent[0]!.content, /수익 `······▄`  합계 ₩1,000/);
   assert.match(f.sent[0]!.content, /누적 예상 수익 \(2026-08-04~2026-11-25\)/);
   assert.equal(f.sent[0]!.webhook, "/api/webhooks/1/yeobee");
   assert.equal(f.sent[1]!.webhook, "/api/webhooks/2/bandalart");

@@ -8,20 +8,32 @@ const command = process.argv[2] ?? "once";
 const configPath = process.env.ADMOB_REVENUE_PING_CONFIG ?? "config.json";
 
 if (command === "demo") {
+  // Illustrative placements and daily metrics for an offline Discord preview.
+  const app = (platform: string, earningsMicros: number, impressions: number) => ({
+    platform, appId: `demo-${platform}`, appName: "데모 앱", earningsMicros, impressions,
+  });
+  const history = [
+    [180_000, 90, 240_000, 400], [290_000, 110, 220_000, 430],
+    [260_000, 85, 170_000, 380], [370_000, 105, 320_000, 480],
+    [300_000, 96, 270_000, 460], [161_000, 83, 286_000, 492],
+    [580_000, 160, 360_000, 500],
+  ] as const;
   console.log(formatMessage({
-    date: { year: 2026, month: 9, day: 3 },
-    currencyCode: "KRW",
-    weeklyStartDate: { year: 2026, month: 8, day: 28 },
-    weeklyApps: [
-      { appId: "demo-1", appName: "앱 A", platform: "Android", earningsMicros: 60_000_000_000, impressions: 100_000 },
-      { appId: "demo-2", appName: "앱 B", platform: "iOS", earningsMicros: 20_000_000_000, impressions: 40_000 },
-    ],
+    date: { year: 2026, month: 9, day: 17 },
+    currencyCode: "USD",
+    weeklyStartDate: { year: 2026, month: 9, day: 11 },
+    weeklyApps: history.flatMap(([androidRevenue, androidImpressions, iosRevenue, iosImpressions], index) =>
+      [app("Android", androidRevenue, androidImpressions), app("iOS", iosRevenue, iosImpressions)].map((row) => ({
+        ...row, date: `202609${11 + index}`,
+      }))),
     cumulativeStartDate: { year: 2026, month: 1, day: 1 },
-    cumulativeEarningsMicros: 72_430_000_000,
-    payoutTargetMicros: 100_000_000_000,
+    cumulativeEarningsMicros: 72_430_000,
+    payoutTargetMicros: 100_000_000,
     apps: [
-      { appId: "demo-1", appName: "앱 A", platform: "Android", earningsMicros: 8_210_000_000, impressions: 12_300 },
-      { appId: "demo-2", appName: "앱 B", platform: "iOS", earningsMicros: 4_220_000_000, impressions: 6_120 },
+      { ...app("Android", 480_000, 60), adUnitName: "기록 완료 전면" },
+      { ...app("iOS", 240_000, 300), adUnitName: "홈 배너" },
+      { ...app("iOS", 120_000, 200), adUnitName: "상세 배너" },
+      { ...app("Android", 100_000, 100), adUnitName: "홈 배너" },
     ],
   }));
 } else if (command === "auth") {

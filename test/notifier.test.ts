@@ -7,8 +7,8 @@ const notification = {
   currencyCode: "KRW",
   weeklyStartDate: { year: 2026, month: 8, day: 28 },
   weeklyApps: [
-    { appId: "b", appName: "여비 - iOS", platform: "iOS", earningsMicros: 20_000_000_000, impressions: 40_000 },
-    { appId: "a", appName: "여비 - Android", platform: "Android", earningsMicros: 60_000_000_000, impressions: 100_000 },
+    { date: "20260903", appId: "b", appName: "여비 - iOS", platform: "iOS", earningsMicros: 20_000_000_000, impressions: 40_000 },
+    { date: "20260903", appId: "a", appName: "여비 - Android", platform: "Android", earningsMicros: 60_000_000_000, impressions: 100_000 },
   ],
   cumulativeStartDate: { year: 2026, month: 1, day: 1 },
   cumulativeEarningsMicros: 72_430_000_000,
@@ -19,34 +19,38 @@ const notification = {
   ],
 };
 
-test("전체 합계와 수익순 앱 목록을 Discord 메시지로 만든다", () => {
-  const message = formatMessage(notification);
-
-  assert.match(message, /통합/);
-  assert.match(message, /예상 수익: \*\*₩12,430\*\*/);
-  assert.match(message, /노출수: 18,420회/);
-  assert.match(message, /eCPM: ₩675/);
-  assert.match(message, /여비 Android: \*\*₩8,210\*\* · 노출 12,300회 · eCPM ₩667/);
-  assert.match(message, /여비 iOS: \*\*₩4,220\*\* · 노출 6,120회 · eCPM ₩690/);
-  assert.match(message, /수익 우세: 🤖 Android \(\+₩3,990\)/);
-  assert.match(message, /노출 우세: 🤖 Android \(\+6,180회\)/);
-  assert.match(message, /eCPM 우세: 🍎 iOS \(\+₩22\)/);
-  assert.match(message, /최근 7일 eCPM \(2026-08-28~2026-09-03\)/);
-  assert.match(message, /🤖 Android ₩600 · 🍎 iOS ₩500/);
-  assert.match(message, /7일 eCPM 우세: 🤖 Android \(\+₩100\)/);
-  assert.match(message, /누적 예상 수익 \(2026-01-01~2026-09-03\)/);
-  assert.match(message, /₩72,430 \/ ₩100,000 \(72\.4%\)/);
-  assert.match(message, /지급 목표까지 ₩27,570 남음/);
+test("지면 수익순으로 표시하고 계정과 플랫폼의 eCPM은 합계로 계산한다", () => {
+  const apps = notification.apps.map((row) => ({ ...row, adUnitName: "홈 배너" }));
+  const message = formatMessage({ ...notification, apps });
+  assert.match(message, /예상 수익 \*\*₩12,430\*\* · 노출 18,420회 · eCPM ₩675/);
+  assert.match(message, /1\. 홈 배너 \(Android\) · \*\*₩8,210\*\*/);
+  assert.match(message, /2\. 홈 배너 \(iOS\) · \*\*₩4,220\*\*/);
+  assert.match(message, /Android · .*eCPM ₩667 \(7일 eCPM ₩600\)/);
+  assert.match(message, /iOS · .*eCPM ₩690 \(7일 eCPM ₩500\)/);
+  assert.match(message, /₩72,430 \/ ₩100,000 \(72\.4%\) · 목표까지 ₩27,570/);
+  assert.doesNotMatch(message, /우세/);
 });
 
-test("플랫폼 데이터가 없으면 같은 앱 이름과 0원으로 비교한다", () => {
-  const message = formatMessage({
-    ...notification,
-    apps: notification.apps.filter((app) => app.platform === "Android"),
-  });
+test("날짜 순으로 7칸을 채우고 누락된 날과 노출 0회를 구분한다", () => {
+  const row = notification.apps[0]!;
+  const weeklyApps = [
+    { ...row, date: "20260903", impressions: 1, earningsMicros: 8_000_000 },
+    { ...row, date: "20260828", impressions: 0, earningsMicros: 0 },
+    { ...row, date: "20260830", impressions: 3, earningsMicros: 4_000_000 },
+  ];
+  const message = formatMessage({ ...notification, weeklyApps });
+  assert.match(message, /수익 `▁·▅···█`  합계 ₩12/);
+  assert.match(message, /eCPM `··▁···█`  기간 eCPM ₩3,000/);
+});
 
-  assert.match(message, /🍎 여비 iOS: \*\*₩0\*\* · 노출 0회 · eCPM ₩0/);
-  assert.doesNotMatch(message, /앱별 상세/);
+test("상위 5개 뒤에는 나머지 지면 합계와 가중 eCPM을 표시한다", () => {
+  const apps = Array.from({ length: 7 }, (_, index) => ({
+    ...notification.apps[0]!, adUnitName: "긴_이름".repeat(100), impressions: index + 1,
+    earningsMicros: (index + 1) * 1_000_000,
+  }));
+  const message = formatMessage({ ...notification, apps });
+  assert.match(message, /기타 2개 지면 · \*\*₩3\*\* · 노출 3회 · eCPM ₩1,000/);
+  assert.ok(message.length <= 2000);
 });
 
 test("Discord 웹훅에 content 본문을 전송한다", async () => {

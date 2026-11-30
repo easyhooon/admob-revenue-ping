@@ -14,6 +14,8 @@ export interface AccountInfo {
 }
 
 export interface AppRevenue {
+  adUnitName?: string;
+  date?: string; // AdMob DATE dimension, YYYYMMDD
   appId: string;
   appName: string;
   platform: string;
@@ -54,7 +56,7 @@ export class AdMobClient {
     date: CalendarDate,
     currencyCode: string,
   ): Promise<AppRevenue[]> {
-    return this.getRangeRevenue(publisherId, reportType, date, date, currencyCode);
+    return this.getRangeRevenue(publisherId, reportType, date, date, currencyCode, ["AD_UNIT", "PLATFORM"]);
   }
 
   async getRangeRevenue(
@@ -63,6 +65,7 @@ export class AdMobClient {
     startDate: CalendarDate,
     endDate: CalendarDate,
     currencyCode: string,
+    dimensions = ["APP", "PLATFORM"],
   ): Promise<AppRevenue[]> {
     const report = reportType === "mediation" ? "mediationReport" : "networkReport";
     const url = `https://admob.googleapis.com/v1/accounts/${encodeURIComponent(publisherId)}/${report}:generate`;
@@ -72,7 +75,7 @@ export class AdMobClient {
       data: {
         reportSpec: {
           dateRange: { startDate, endDate },
-          dimensions: ["APP", "PLATFORM"],
+          dimensions,
           metrics: ["ESTIMATED_EARNINGS", "IMPRESSIONS"],
           localizationSettings: { currencyCode, languageCode: "ko-KR" },
         },
@@ -114,6 +117,10 @@ export function parseReport(envelopes: ReportEnvelope[]): AppRevenue[] {
     const earnings = row.metricValues?.ESTIMATED_EARNINGS;
     const impressions = row.metricValues?.IMPRESSIONS;
     return [{
+      ...(row.dimensionValues?.AD_UNIT && {
+        adUnitName: row.dimensionValues.AD_UNIT.displayLabel || row.dimensionValues.AD_UNIT.value || "이름 없는 지면",
+      }),
+      ...(row.dimensionValues?.DATE?.value && { date: row.dimensionValues.DATE.value }),
       appId: app?.value ?? "unknown",
       appName: app?.displayLabel ?? app?.value ?? "알 수 없는 앱",
       platform: platform?.displayLabel ?? platform?.value ?? "알 수 없는 플랫폼",

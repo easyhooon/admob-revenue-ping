@@ -27,6 +27,7 @@ export async function collectNotification(
       weeklyStartDate,
       date,
       account.currencyCode,
+      ["DATE", "PLATFORM"],
     ),
     client.getCumulativeRevenue(
       settings.publisherId,
