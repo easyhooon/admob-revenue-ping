@@ -134,7 +134,6 @@ export function formatMessage(notification: RevenueNotification): string {
   const total = sum(apps);
   const units = [...apps].sort((a, b) => b.earningsMicros - a.earningsMicros
     || b.impressions - a.impressions || (a.adUnitName ?? "").localeCompare(b.adUnitName ?? ""));
-  const clicks = sumCount(apps, "clicks");
   const period = sum(trendRows);
   const platforms = [
     { name: "Android", heading: "## 🤖 Android" },
@@ -154,10 +153,8 @@ export function formatMessage(notification: RevenueNotification): string {
   const daysLabel = `${trendStartDate.month}/${trendStartDate.day} → ${date.month}/${date.day}`;
   const header = [
     `💰 **AdMob 일일 수익 — ${date.month}월 ${date.day}일**`,
-    "## 주요 지표",
+    "## 주요 지표 요약",
     `- 예상 수익 **${money(total.earningsMicros)}**`,
-    `- impression ${number.format(total.impressions)}회`,
-    `- click ${clicks === null ? "—" : number.format(clicks) + "회"}`,
     `- eCPM ${money(ecpm(total))}`,
     ...(apps.length ? [] : ["⚠️ AdMob 보고서에 이 날짜 데이터가 없습니다."]),
   ];

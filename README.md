@@ -13,10 +13,8 @@ AdMob Reporting API ──> 지면별 수익·일별 추이 집계 ──> Disco
 
 ```text
 💰 AdMob 일일 수익 — 9월 17일
-주요 지표
+주요 지표 요약
 - 예상 수익 US$0.94
-- impression 660회
-- click 20회
 - eCPM US$1.42
 
 🤖 Android

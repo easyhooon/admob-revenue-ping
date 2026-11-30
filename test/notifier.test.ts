@@ -23,7 +23,7 @@ const notification = {
 test("지면 수익순으로 표시하고 계정과 플랫폼의 eCPM은 합계로 계산한다", () => {
   const apps = notification.apps.map((row) => ({ ...row, adFormat: "banner", adUnitName: "홈 배너" }));
   const message = formatMessage({ ...notification, apps });
-  assert.match(message, /## 주요 지표\n- 예상 수익 \*\*₩12,430\*\*\n- impression 18,420회\n- click 123회\n- eCPM ₩675/);
+  assert.match(message, /## 주요 지표 요약\n- 예상 수익 \*\*₩12,430\*\*\n- eCPM ₩675/);
   assert.match(message, /## 🤖 Android\n합계 .*eCPM ₩667 · 14일 eCPM ₩600\n1\. \(Banner\) 홈 배너\n   - 수익 : \*\*₩8,210\*\*/);
   assert.match(message, /## 🍎 iOS\n합계 .*eCPM ₩690 · 14일 eCPM ₩500\n1\. \(Banner\) 홈 배너\n   - 수익 : \*\*₩4,220\*\*/);
   assert.match(message, /₩72,430 \/ ₩100,000 \(72\.4%\) · 목표까지 ₩27,570/);
