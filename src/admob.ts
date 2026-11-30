@@ -14,6 +14,13 @@ export interface AccountInfo {
 }
 
 export interface AppRevenue {
+  clicks?: number;
+  matchedRequests?: number;
+  adRequests?: number;
+  adFormat?: string;
+  adUnitName?: string;
+  adUnitId?: string;
+  date?: string; // AdMob DATE dimension, YYYYMMDD
   appId: string;
   appName: string;
   platform: string;
@@ -54,7 +61,7 @@ export class AdMobClient {
     date: CalendarDate,
     currencyCode: string,
   ): Promise<AppRevenue[]> {
-    return this.getRangeRevenue(publisherId, reportType, date, date, currencyCode);
+    return this.getRangeRevenue(publisherId, reportType, date, date, currencyCode, ["AD_UNIT", "PLATFORM", "FORMAT"]);
   }
 
   async getRangeRevenue(
@@ -63,6 +70,7 @@ export class AdMobClient {
     startDate: CalendarDate,
     endDate: CalendarDate,
     currencyCode: string,
+    dimensions = ["APP", "PLATFORM"],
   ): Promise<AppRevenue[]> {
     const report = reportType === "mediation" ? "mediationReport" : "networkReport";
     const url = `https://admob.googleapis.com/v1/accounts/${encodeURIComponent(publisherId)}/${report}:generate`;
@@ -72,8 +80,10 @@ export class AdMobClient {
       data: {
         reportSpec: {
           dateRange: { startDate, endDate },
-          dimensions: ["APP", "PLATFORM"],
-          metrics: ["ESTIMATED_EARNINGS", "IMPRESSIONS"],
+          dimensions,
+          metrics: dimensions.includes("AD_UNIT")
+            ? ["ESTIMATED_EARNINGS", "IMPRESSIONS", "CLICKS", "MATCHED_REQUESTS", "AD_REQUESTS"]
+            : ["ESTIMATED_EARNINGS", "IMPRESSIONS"],
           localizationSettings: { currencyCode, languageCode: "ko-KR" },
         },
       },
@@ -111,9 +121,19 @@ export function parseReport(envelopes: ReportEnvelope[]): AppRevenue[] {
     if (!row) return [];
     const app = row.dimensionValues?.APP;
     const platform = row.dimensionValues?.PLATFORM;
+    const format = row.dimensionValues?.FORMAT;
     const earnings = row.metricValues?.ESTIMATED_EARNINGS;
     const impressions = row.metricValues?.IMPRESSIONS;
     return [{
+      ...(format && { adFormat: format.value || format.displayLabel || "" }),
+      ...(row.dimensionValues?.AD_UNIT && {
+        adUnitName: row.dimensionValues.AD_UNIT.displayLabel || "이름 없는 지면",
+        ...(row.dimensionValues.AD_UNIT.value && { adUnitId: row.dimensionValues.AD_UNIT.value }),
+      }),
+      ...(row.dimensionValues?.DATE?.value && { date: row.dimensionValues.DATE.value }),
+      ...(row.metricValues?.CLICKS && { clicks: metricNumber(row.metricValues.CLICKS, "integer") }),
+      ...(row.metricValues?.MATCHED_REQUESTS && { matchedRequests: metricNumber(row.metricValues.MATCHED_REQUESTS, "integer") }),
+      ...(row.metricValues?.AD_REQUESTS && { adRequests: metricNumber(row.metricValues.AD_REQUESTS, "integer") }),
       appId: app?.value ?? "unknown",
       appName: app?.displayLabel ?? app?.value ?? "알 수 없는 앱",
       platform: platform?.displayLabel ?? platform?.value ?? "알 수 없는 플랫폼",
