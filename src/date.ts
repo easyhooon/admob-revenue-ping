@@ -1,3 +1,5 @@
+export const TREND_DAYS = 14;
+
 export interface CalendarDate {
   year: number;
   month: number;

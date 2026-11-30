@@ -1,5 +1,5 @@
 import type { AccountInfo, AdMobClient } from "./admob.js";
-import { addDays, type CalendarDate } from "./date.js";
+import { TREND_DAYS, addDays, type CalendarDate } from "./date.js";
 import type { RevenueNotification } from "./notifier.js";
 import type { ReportSettings } from "./settings.js";
 
@@ -13,8 +13,8 @@ export async function collectNotification(
   account: Pick<AccountInfo, "currencyCode">,
   date: CalendarDate,
 ): Promise<RevenueNotification> {
-  const weeklyStartDate = addDays(date, -6);
-  const [apps, weeklyApps, cumulativeEarningsMicros] = await Promise.all([
+  const trendStartDate = addDays(date, 1 - TREND_DAYS);
+  const [apps, trendRows, cumulativeEarningsMicros] = await Promise.all([
     client.getDailyRevenue(
       settings.publisherId,
       settings.reportType,
@@ -24,7 +24,7 @@ export async function collectNotification(
     client.getRangeRevenue(
       settings.publisherId,
       settings.reportType,
-      weeklyStartDate,
+      trendStartDate,
       date,
       account.currencyCode,
       ["DATE", "PLATFORM"],
@@ -41,8 +41,8 @@ export async function collectNotification(
     date,
     currencyCode: account.currencyCode,
     apps,
-    weeklyStartDate,
-    weeklyApps,
+    trendStartDate,
+    trendRows,
     cumulativeStartDate: settings.cumulativeStartDate,
     cumulativeEarningsMicros,
     payoutTargetMicros: settings.payoutTarget * 1_000_000,

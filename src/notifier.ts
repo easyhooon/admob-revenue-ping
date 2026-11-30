@@ -1,13 +1,13 @@
 import type { AppRevenue } from "./admob.js";
-import { dateKey, type CalendarDate } from "./date.js";
+import { TREND_DAYS, dateKey, type CalendarDate } from "./date.js";
 import { renderTrendChart } from "./trend-chart.js";
 
 export interface RevenueNotification {
   date: CalendarDate;
   currencyCode: string;
   apps: AppRevenue[];
-  weeklyStartDate: CalendarDate;
-  weeklyApps: AppRevenue[];
+  trendStartDate: CalendarDate;
+  trendRows: AppRevenue[];
   cumulativeStartDate: CalendarDate;
   cumulativeEarningsMicros: number;
   payoutTargetMicros: number;
@@ -53,7 +53,7 @@ export async function discordForm(notification: RevenueNotification): Promise<Fo
   form.set("payload_json", JSON.stringify({
     content: formatMessage(notification),
     allowed_mentions: { parse: [] },
-    attachments: [{ id: 0, filename, description: "최근 7일의 날짜별 예상 수익과 eCPM" }],
+    attachments: [{ id: 0, filename, description: `최근 ${TREND_DAYS}일의 날짜별 예상 수익과 eCPM` }],
   }));
   form.set("files[0]", await renderTrendChart(notification), filename);
   return form;
@@ -88,8 +88,17 @@ function displayLabel(value: string): string {
   return label.replace(/[\\`*_~|<>\[\]]/gu, "\\$&");
 }
 
+function platformName(row: AppRevenue): string {
+  switch (row.platform.trim().toLowerCase()) {
+    case "android":
+    case "안드로이드": return "Android";
+    case "ios": return "iOS";
+    default: return "기타 플랫폼";
+  }
+}
+
 export function formatMessage(notification: RevenueNotification): string {
-  const { apps, weeklyApps, weeklyStartDate, date, cumulativeStartDate,
+  const { apps, trendRows, trendStartDate, date, cumulativeStartDate,
     cumulativeEarningsMicros, payoutTargetMicros, currencyCode } = notification;
   const formatter = new Intl.NumberFormat("ko-KR", {
     style: "currency", currency: currencyCode, maximumFractionDigits: currencyCode === "KRW" ? 0 : 2,
@@ -102,16 +111,23 @@ export function formatMessage(notification: RevenueNotification): string {
   const units = [...apps].sort((a, b) => b.earningsMicros - a.earningsMicros
     || b.impressions - a.impressions || (a.adUnitName ?? "").localeCompare(b.adUnitName ?? ""));
   const clicks = sumCount(apps, "clicks");
-  const week = sum(weeklyApps);
-  const platforms = ["Android", "iOS"].map((platform) => {
-    const onPlatform = (row: AppRevenue) => row.platform.toLowerCase() === platform.toLowerCase();
-    const daily = sum(apps.filter(onPlatform));
-    const weekly = sum(weeklyApps.filter(onPlatform));
-    return `${platform === "Android" ? "🤖" : "🍎"} ${platform} · ${metrics(daily)} (7일 eCPM ${money(ecpm(weekly))})`;
-  });
+  const period = sum(trendRows);
+  const platforms = [
+    { name: "Android", heading: "## 🤖 Android" },
+    { name: "iOS", heading: "## 🍎 iOS" },
+    { name: "기타 플랫폼", heading: "## 기타 플랫폼" },
+  ].map(({ name, heading }) => {
+    const rows = units.filter(row => platformName(row) === name);
+    const periodRows = trendRows.filter(row => platformName(row) === name);
+    return {
+      heading, rows,
+      visible: name !== "기타 플랫폼" || rows.length > 0 || periodRows.length > 0,
+      summary: `합계 ${metrics(sum(rows))} · ${TREND_DAYS}일 eCPM ${money(ecpm(sum(periodRows)))}`,
+    };
+  }).filter(platform => platform.visible);
   const percent = (cumulativeEarningsMicros / payoutTargetMicros * 100).toFixed(1);
   const remaining = payoutTargetMicros - cumulativeEarningsMicros;
-  const daysLabel = `${weeklyStartDate.month}/${weeklyStartDate.day} → ${date.month}/${date.day}`;
+  const daysLabel = `${trendStartDate.month}/${trendStartDate.day} → ${date.month}/${date.day}`;
   const header = [
     `💰 **AdMob 일일 수익 — ${date.month}월 ${date.day}일**`,
     "## 주요 지표",
@@ -120,16 +136,11 @@ export function formatMessage(notification: RevenueNotification): string {
     `- click ${clicks === null ? "—" : number.format(clicks) + "회"}`,
     `- eCPM ${money(ecpm(total))}`,
     ...(apps.length ? [] : ["⚠️ AdMob 보고서에 이 날짜 데이터가 없습니다."]),
-    "",
-    "📍 **지면별 수익**",
   ];
   const footer = [
     "",
-    `📈 **최근 7일 추이 · ${daysLabel}**`,
-    `수익 합계 ${money(weeklyApps.length ? week.earningsMicros : null)} · 기간 eCPM ${money(ecpm(week))}`,
-    "",
-    "📊 **플랫폼별 실적**",
-    ...platforms,
+    `📈 **최근 ${TREND_DAYS}일 추이 · ${daysLabel}**`,
+    `수익 합계 ${money(trendRows.length ? period.earningsMicros : null)} · 기간 eCPM ${money(ecpm(period))}`,
     "",
     `🎯 **누적 예상 수익 (${dateKey(cumulativeStartDate)}~${dateKey(date)})**`,
     `${money(cumulativeEarningsMicros)} / ${money(payoutTargetMicros)} (${percent}%) · ${remaining > 0 ? `목표까지 ${money(remaining)}` : "지급 목표 달성 🎉"}`,
@@ -138,16 +149,21 @@ export function formatMessage(notification: RevenueNotification): string {
 
   // Keep the whole notification and its chart in one Discord post (2,000 UTF-16 units).
   for (let limit = Math.min(5, units.length); limit >= 0; limit--) {
-    const positions = units.slice(0, limit).map((row, index) => {
-      const name = displayLabel(row.adUnitName || "미분류 지면");
-      const idLine = row.adUnitId ? "\n   ID `" + row.adUnitId + "`" : "";
-      return `${index + 1}. ${name} (${displayLabel(row.platform)}) · ${metrics(row)}\n   ${placementRates([row])}${idLine}`;
+    const sections = platforms.flatMap(({ heading, rows, summary }) => {
+      const lines = ["", heading, summary];
+      if (!rows.length) lines.push("집계된 지면 없음");
+      rows.slice(0, limit).forEach((row, index) => {
+        const name = displayLabel(row.adUnitName || "미분류 지면");
+        lines.push(`${index + 1}. ${name} · ${metrics(row)}`, `   ${placementRates([row])}`);
+        if (row.adUnitId) lines.push("   ID `" + row.adUnitId + "`");
+      });
+      if (rows.length > limit) {
+        const rest = rows.slice(limit);
+        lines.push(`기타 ${rest.length}개 지면 · ${metrics(sum(rest))}`, `   ${placementRates(rest)}`);
+      }
+      return lines;
     });
-    if (units.length > limit) {
-      const rest = units.slice(limit);
-      positions.push(`기타 ${rest.length}개 지면 · ${metrics(sum(rest))}\n   ${placementRates(rest)}`);
-    }
-    const content = [...header, ...(positions.length ? positions : ["집계된 지면 없음"]), ...footer].join("\n");
+    const content = [...header, ...sections, ...footer].join("\n");
     if (content.length <= 2000) return content;
   }
   throw new Error("Discord 알림 길이 제한을 초과했습니다.");

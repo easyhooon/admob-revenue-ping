@@ -15,6 +15,10 @@ if (command === "demo") {
     platform, appId: `demo-${platform}`, appName: "데모 앱", earningsMicros, impressions,
   });
   const history = [
+    [140_000, 72, 180_000, 380], [200_000, 91, 165_000, 395],
+    [130_000, 82, 187_000, 375], [212_000, 86, 231_000, 425],
+    [242_000, 95, 208_000, 412], [185_000, 93, 239_000, 430],
+    [360_000, 102, 205_000, 407],
     [180_000, 90, 240_000, 400], [290_000, 110, 220_000, 430],
     [260_000, 85, 170_000, 380], [370_000, 105, 320_000, 480],
     [300_000, 96, 270_000, 460], [161_000, 83, 286_000, 492],
@@ -23,10 +27,10 @@ if (command === "demo") {
   const demo = {
     date: { year: 2026, month: 9, day: 17 },
     currencyCode: "USD",
-    weeklyStartDate: { year: 2026, month: 9, day: 11 },
-    weeklyApps: history.flatMap(([androidRevenue, androidImpressions, iosRevenue, iosImpressions], index) =>
+    trendStartDate: { year: 2026, month: 9, day: 4 },
+    trendRows: history.flatMap(([androidRevenue, androidImpressions, iosRevenue, iosImpressions], index) =>
       [app("Android", androidRevenue, androidImpressions), app("iOS", iosRevenue, iosImpressions)].map((row) => ({
-        ...row, date: `202609${11 + index}`,
+        ...row, date: `202609${String(4 + index).padStart(2, "0")}`,
       }))),
     cumulativeStartDate: { year: 2026, month: 1, day: 1 },
     cumulativeEarningsMicros: 72_430_000,

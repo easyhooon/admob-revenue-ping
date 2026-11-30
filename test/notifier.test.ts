@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DiscordNotifier, formatMessage } from "../src/notifier.js";
-import { weeklyPoints } from "../src/trend-chart.js";
+import { dailyTrendPoints } from "../src/trend-chart.js";
 
 const notification = {
   date: { year: 2026, month: 9, day: 3 },
   currencyCode: "KRW",
-  weeklyStartDate: { year: 2026, month: 8, day: 28 },
-  weeklyApps: [
+  trendStartDate: { year: 2026, month: 8, day: 21 },
+  trendRows: [
     { date: "20260903", appId: "b", appName: "여비 - iOS", platform: "iOS", earningsMicros: 20_000_000_000, impressions: 40_000 },
     { date: "20260903", appId: "a", appName: "여비 - Android", platform: "Android", earningsMicros: 60_000_000_000, impressions: 100_000 },
   ],
@@ -24,24 +24,24 @@ test("지면 수익순으로 표시하고 계정과 플랫폼의 eCPM은 합계�
   const apps = notification.apps.map((row) => ({ ...row, adUnitName: "홈 배너" }));
   const message = formatMessage({ ...notification, apps });
   assert.match(message, /## 주요 지표\n- 예상 수익 \*\*₩12,430\*\*\n- impression 18,420회\n- click 123회\n- eCPM ₩675/);
-  assert.match(message, /1\. 홈 배너 \(Android\) · \*\*₩8,210\*\*/);
-  assert.match(message, /2\. 홈 배너 \(iOS\) · \*\*₩4,220\*\*/);
-  assert.match(message, /Android · .*eCPM ₩667 \(7일 eCPM ₩600\)/);
-  assert.match(message, /iOS · .*eCPM ₩690 \(7일 eCPM ₩500\)/);
+  assert.match(message, /## 🤖 Android\n합계 .*eCPM ₩667 · 14일 eCPM ₩600\n1\. 홈 배너 · \*\*₩8,210\*\*/);
+  assert.match(message, /## 🍎 iOS\n합계 .*eCPM ₩690 · 14일 eCPM ₩500\n1\. 홈 배너 · \*\*₩4,220\*\*/);
   assert.match(message, /₩72,430 \/ ₩100,000 \(72\.4%\) · 목표까지 ₩27,570/);
   assert.doesNotMatch(message, /우세/);
 });
 
-test("날짜 순으로 7칸을 채우고 누락된 날과 노출 0회를 구분한다", () => {
+test("날짜 순으로 14칸을 채우고 누락된 날과 노출 0회를 구분한다", () => {
   const row = notification.apps[0]!;
-  const weeklyApps = [
+  const trendRows = [
     { ...row, date: "20260903", impressions: 1, earningsMicros: 8_000_000 },
-    { ...row, date: "20260828", impressions: 0, earningsMicros: 0 },
-    { ...row, date: "20260830", impressions: 3, earningsMicros: 4_000_000 },
+    { ...row, date: "20260821", impressions: 0, earningsMicros: 0 },
+    { ...row, date: "20260823", impressions: 3, earningsMicros: 4_000_000 },
   ];
-  const points = weeklyPoints({ ...notification, weeklyApps });
-  assert.deepEqual(points.map(p => p.revenue), [0, null, 4, null, null, null, 8]);
-  assert.deepEqual(points.map(p => p.ecpm), [null, null, 4000 / 3, null, null, null, 8000]);
+  const points = dailyTrendPoints({ ...notification, trendRows });
+  assert.equal(points[0]?.date, "8/21");
+  assert.equal(points[13]?.date, "9/3");
+  assert.deepEqual(points.map(p => p.revenue), [0, null, 4, ...Array(10).fill(null), 8]);
+  assert.deepEqual(points.map(p => p.ecpm), [null, null, 4000 / 3, ...Array(10).fill(null), 8000]);
 });
 
 test("상위 5개 뒤에는 나머지 지면 합계와 가중 eCPM을 표시한다", () => {

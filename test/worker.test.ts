@@ -85,12 +85,15 @@ async function fixture(options: FixtureOptions = {}) {
       return Response.json({ publisherId: publisher, reportingTimeZone: "Asia/Seoul", currencyCode: "KRW" });
     }
     assert.equal(url.pathname, `/v1/accounts/${publisher}/mediationReport:generate`);
-    const spec = (JSON.parse(String(init?.body)) as { reportSpec: { dimensions?: string[]; metrics: string[] } }).reportSpec;
+    const spec = (JSON.parse(String(init?.body)) as { reportSpec: { dimensions?: string[]; metrics: string[]; dateRange: unknown } }).reportSpec;
     if (!spec.dimensions) {
       return Response.json([{ header: {} }, { row: { metricValues: { ESTIMATED_EARNINGS: { microsValue: "42000000000" } } } }, { footer: {} }]);
     }
     const daily = spec.dimensions.includes("AD_UNIT");
     assert.deepEqual(spec.dimensions, daily ? ["AD_UNIT", "PLATFORM"] : ["DATE", "PLATFORM"]);
+    if (!daily) assert.deepEqual(spec.dateRange, {
+      startDate: { year: 2026, month: 11, day: 12 }, endDate: { year: 2026, month: 11, day: 25 },
+    });
     assert.deepEqual(spec.metrics, daily
       ? ["ESTIMATED_EARNINGS", "IMPRESSIONS", "CLICKS", "MATCHED_REQUESTS", "AD_REQUESTS"]
       : ["ESTIMATED_EARNINGS", "IMPRESSIONS"]);
@@ -117,8 +120,8 @@ test("계정마다 전날 수익을 한 번 보내고, 같은 날 다시 실행�
   assert.equal(f.sent.length, 2);
   assert.match(f.sent[0]!.content, /AdMob 일일 수익 — 11월 25일/);
   assert.match(f.sent[0]!.content, /ID `ca-app-pub-0000000000000000\/0000000001`/);
-  assert.match(f.sent[0]!.content, /피드 배너 \(Android\)/);
-  assert.match(f.sent[0]!.content, /최근 7일 추이 · 11\/19 → 11\/25/);
+  assert.match(f.sent[0]!.content, /## 🤖 Android\n합계 [^\n]+\n1\. 피드 배너/);
+  assert.match(f.sent[0]!.content, /최근 14일 추이 · 11\/12 → 11\/25/);
   assert.match(f.sent[0]!.content, /수익 합계 ₩1,000/);
   assert.match(f.sent[0]!.content, /누적 예상 수익 \(2026-08-04~2026-11-25\)/);
   assert.match(f.sent[0]!.content, /CTR 2.00% · Show rate 80.00% · Match rate 50.00%/);
