@@ -40,6 +40,7 @@ export async function collectNotification(
   return {
     date,
     currencyCode: account.currencyCode,
+    ...(settings.mrecAdUnitIds && { mrecAdUnitIds: settings.mrecAdUnitIds }),
     apps,
     trendStartDate,
     trendRows,

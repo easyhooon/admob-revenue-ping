@@ -17,6 +17,7 @@ export interface AppRevenue {
   clicks?: number;
   matchedRequests?: number;
   adRequests?: number;
+  adFormat?: string;
   adUnitName?: string;
   adUnitId?: string;
   date?: string; // AdMob DATE dimension, YYYYMMDD
@@ -60,7 +61,7 @@ export class AdMobClient {
     date: CalendarDate,
     currencyCode: string,
   ): Promise<AppRevenue[]> {
-    return this.getRangeRevenue(publisherId, reportType, date, date, currencyCode, ["AD_UNIT", "PLATFORM"]);
+    return this.getRangeRevenue(publisherId, reportType, date, date, currencyCode, ["AD_UNIT", "PLATFORM", "FORMAT"]);
   }
 
   async getRangeRevenue(
@@ -120,9 +121,11 @@ export function parseReport(envelopes: ReportEnvelope[]): AppRevenue[] {
     if (!row) return [];
     const app = row.dimensionValues?.APP;
     const platform = row.dimensionValues?.PLATFORM;
+    const format = row.dimensionValues?.FORMAT;
     const earnings = row.metricValues?.ESTIMATED_EARNINGS;
     const impressions = row.metricValues?.IMPRESSIONS;
     return [{
+      ...(format && { adFormat: format.value || format.displayLabel || "" }),
       ...(row.dimensionValues?.AD_UNIT && {
         adUnitName: row.dimensionValues.AD_UNIT.displayLabel || "이름 없는 지면",
         ...(row.dimensionValues.AD_UNIT.value && { adUnitId: row.dimensionValues.AD_UNIT.value }),

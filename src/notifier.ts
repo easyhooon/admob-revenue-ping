@@ -6,6 +6,7 @@ export interface RevenueNotification {
   date: CalendarDate;
   currencyCode: string;
   apps: AppRevenue[];
+  mrecAdUnitIds?: string[];
   trendStartDate: CalendarDate;
   trendRows: AppRevenue[];
   cumulativeStartDate: CalendarDate;
@@ -76,16 +77,39 @@ function rate(numerator: number | null, denominator: number | null): string {
   return `${(100 * numerator / denominator).toFixed(2)}%`;
 }
 
-function placementRates(rows: AppRevenue[]): string {
+function placementRates(rows: AppRevenue[]): string[] {
   const { impressions } = sum(rows);
   const matched = sumCount(rows, "matchedRequests");
-  return `CTR ${rate(sumCount(rows, "clicks"), impressions)} · Show rate ${rate(impressions, matched)} · Match rate ${rate(matched, sumCount(rows, "adRequests"))}`;
+  return [
+    `   - CTR : ${rate(sumCount(rows, "clicks"), impressions)}`,
+    `   - Show rate : ${rate(impressions, matched)}`,
+    `   - Match rate : ${rate(matched, sumCount(rows, "adRequests"))}`,
+  ];
 }
 
 function displayLabel(value: string): string {
   const chars = Array.from(value.replace(/\s+/gu, " ").trim());
   const label = chars.length > 48 ? chars.slice(0, 47).join("") + "…" : chars.join("");
   return label.replace(/[\\`*_~|<>\[\]]/gu, "\\$&");
+}
+
+function formatName(row: AppRevenue, mrecIds: readonly string[]): string {
+  const key = row.adFormat?.trim().toUpperCase().replace(/[ _-]/g, "");
+  switch (key) {
+    case "BANNER": return row.adUnitId && mrecIds.includes(row.adUnitId) ? "MREC" : "Banner";
+    case "MREC":
+    case "MEDIUMRECTANGLE": return "MREC";
+    case "NATIVE":
+    case "NATIVEAD":
+    case "NATIVEADVANCED": return "NativeAd";
+    case "INTERSTITIAL": return "Interstitial";
+    case "REWARDED":
+    case "REWARDEDVIDEO": return "Rewarded Video";
+    case "APPOPEN":
+    case "APPOPENAD": return "App Open";
+    case "REWARDEDINTERSTITIAL": return "Rewarded Interstitial";
+    default: return displayLabel(row.adFormat || "미분류");
+  }
 }
 
 function platformName(row: AppRevenue): string {
@@ -154,12 +178,16 @@ export function formatMessage(notification: RevenueNotification): string {
       if (!rows.length) lines.push("집계된 지면 없음");
       rows.slice(0, limit).forEach((row, index) => {
         const name = displayLabel(row.adUnitName || "미분류 지면");
-        lines.push(`${index + 1}. ${name} · ${metrics(row)}`, `   ${placementRates([row])}`);
-        if (row.adUnitId) lines.push("   ID `" + row.adUnitId + "`");
+        lines.push(
+          `${index + 1}. (${formatName(row, notification.mrecAdUnitIds ?? [])}) ${name}`,
+          `   - 수익 : **${money(row.earningsMicros)}**`,
+          ...placementRates([row]),
+          "   - 애드유닛 ID : " + (row.adUnitId ? "`" + row.adUnitId + "`" : "—"),
+        );
       });
       if (rows.length > limit) {
         const rest = rows.slice(limit);
-        lines.push(`기타 ${rest.length}개 지면 · ${metrics(sum(rest))}`, `   ${placementRates(rest)}`);
+        lines.push(`기타 ${rest.length}개 지면 · ${metrics(sum(rest))}`, ...placementRates(rest));
       }
       return lines;
     });

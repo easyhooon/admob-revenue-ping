@@ -10,6 +10,7 @@ export interface ReportSettings {
   reportType: ReportType;
   cumulativeStartDate: CalendarDate;
   payoutTarget: number;
+  mrecAdUnitIds?: string[];
 }
 
 export function parseReportSettings(raw: Record<string, unknown>): ReportSettings {
@@ -22,7 +23,13 @@ export function parseReportSettings(raw: Record<string, unknown>): ReportSetting
     throw new Error("reportType은 mediation 또는 network여야 합니다.");
   }
 
+  const ids = raw.mrecAdUnitIds;
+  if (ids !== undefined && (!Array.isArray(ids) || !ids.every(id =>
+    typeof id === "string" && /^ca-app-pub-\d+\/\d+$/.test(id)))) {
+    throw new Error("mrecAdUnitIds는 광고 단위 ID 배열이어야 합니다.");
+  }
   return {
+    ...(ids && { mrecAdUnitIds: ids }),
     publisherId: raw.publisherId,
     reportType,
     cumulativeStartDate: dateSetting(raw, "cumulativeStartDate", "2018-01-01"),

@@ -21,11 +21,11 @@ const notification = {
 };
 
 test("지면 수익순으로 표시하고 계정과 플랫폼의 eCPM은 합계로 계산한다", () => {
-  const apps = notification.apps.map((row) => ({ ...row, adUnitName: "홈 배너" }));
+  const apps = notification.apps.map((row) => ({ ...row, adFormat: "banner", adUnitName: "홈 배너" }));
   const message = formatMessage({ ...notification, apps });
   assert.match(message, /## 주요 지표\n- 예상 수익 \*\*₩12,430\*\*\n- impression 18,420회\n- click 123회\n- eCPM ₩675/);
-  assert.match(message, /## 🤖 Android\n합계 .*eCPM ₩667 · 14일 eCPM ₩600\n1\. 홈 배너 · \*\*₩8,210\*\*/);
-  assert.match(message, /## 🍎 iOS\n합계 .*eCPM ₩690 · 14일 eCPM ₩500\n1\. 홈 배너 · \*\*₩4,220\*\*/);
+  assert.match(message, /## 🤖 Android\n합계 .*eCPM ₩667 · 14일 eCPM ₩600\n1\. \(Banner\) 홈 배너\n   - 수익 : \*\*₩8,210\*\*/);
+  assert.match(message, /## 🍎 iOS\n합계 .*eCPM ₩690 · 14일 eCPM ₩500\n1\. \(Banner\) 홈 배너\n   - 수익 : \*\*₩4,220\*\*/);
   assert.match(message, /₩72,430 \/ ₩100,000 \(72\.4%\) · 목표까지 ₩27,570/);
   assert.doesNotMatch(message, /우세/);
 });
@@ -52,7 +52,7 @@ test("상위 5개 뒤에는 나머지 지면 합계와 가중 eCPM을 표시한�
   }));
   const message = formatMessage({ ...notification, apps });
   assert.match(message, /기타 2개 지면 · \*\*₩3\*\* · 노출 3회 · eCPM ₩1,000/);
-  assert.match(message, /기타 2개 지면[^\n]+\n   CTR 33.33% · Show rate 33.33% · Match rate 60.00%/);
+  assert.match(message, /기타 2개 지면[^\n]+\n   - CTR : 33.33%\n   - Show rate : 33.33%\n   - Match rate : 60.00%/);
   assert.ok(message.length <= 2000);
 });
 
@@ -96,6 +96,18 @@ test("보고서에 행이 있으면 데이터 없음 경고를 넣지 않는다"
 test("분모가 0이거나 지표가 누락되면 해당 비율만 비워 둔다", () => {
   const base = notification.apps[0]!;
   const row = { ...base, impressions: 0, clicks: 0, matchedRequests: 0, adRequests: 10 };
-  assert.match(formatMessage({ ...notification, apps: [row] }), /CTR — · Show rate — · Match rate 0.00%/);
-  assert.match(formatMessage({ ...notification, apps: [base] }), /CTR 0.00% · Show rate — · Match rate —/);
+  assert.match(formatMessage({ ...notification, apps: [row] }), /CTR : —\n   - Show rate : —\n   - Match rate : 0.00%/);
+  assert.match(formatMessage({ ...notification, apps: [base] }), /CTR : 0.00%\n   - Show rate : —\n   - Match rate : —/);
+});
+
+test("광고 포맷은 보고서 값으로 표시하고 지정한 배너만 MREC로 구분한다", () => {
+  for (const [adFormat, expected] of [
+    ["banner", "MREC"], ["interstitial", "Interstitial"], ["native", "NativeAd"],
+    ["rewarded_video", "Rewarded Video"], ["app_open", "App Open"],
+  ] as const) {
+    const row = { ...notification.apps[0]!, adFormat, adUnitName: "demo", adUnitId: "ca-app-pub-0/3" };
+    const message = formatMessage({ ...notification, mrecAdUnitIds: [row.adUnitId], apps: [row] });
+    assert.ok(message.includes(`1. (${expected}) demo\n   - 수익 : **₩4,220**`));
+    assert.ok(message.includes("   - 애드유닛 ID : `ca-app-pub-0/3`"));
+  }
 });

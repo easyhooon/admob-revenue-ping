@@ -90,14 +90,14 @@ async function fixture(options: FixtureOptions = {}) {
       return Response.json([{ header: {} }, { row: { metricValues: { ESTIMATED_EARNINGS: { microsValue: "42000000000" } } } }, { footer: {} }]);
     }
     const daily = spec.dimensions.includes("AD_UNIT");
-    assert.deepEqual(spec.dimensions, daily ? ["AD_UNIT", "PLATFORM"] : ["DATE", "PLATFORM"]);
+    assert.deepEqual(spec.dimensions, daily ? ["AD_UNIT", "PLATFORM", "FORMAT"] : ["DATE", "PLATFORM"]);
     if (!daily) assert.deepEqual(spec.dateRange, {
       startDate: { year: 2026, month: 11, day: 12 }, endDate: { year: 2026, month: 11, day: 25 },
     });
     assert.deepEqual(spec.metrics, daily
       ? ["ESTIMATED_EARNINGS", "IMPRESSIONS", "CLICKS", "MATCHED_REQUESTS", "AD_REQUESTS"]
       : ["ESTIMATED_EARNINGS", "IMPRESSIONS"]);
-    const breakdown = daily ? { AD_UNIT: { value: "ca-app-pub-0000000000000000/0000000001", displayLabel: "피드 배너" } } : { DATE: { value: "20261125" } };
+    const breakdown = daily ? { FORMAT: { value: "native", displayLabel: "네이티브" }, AD_UNIT: { value: "ca-app-pub-0000000000000000/0000000001", displayLabel: "피드 배너" } } : { DATE: { value: "20261125" } };
     return Response.json([
       { header: {} },
       {
@@ -119,12 +119,12 @@ test("계정마다 전날 수익을 한 번 보내고, 같은 날 다시 실행�
   assert.deepEqual(await runAdMobWorker(f.env, f.fetcher, NOW), { 여비: "sent", 반다라트: "sent" });
   assert.equal(f.sent.length, 2);
   assert.match(f.sent[0]!.content, /AdMob 일일 수익 — 11월 25일/);
-  assert.match(f.sent[0]!.content, /ID `ca-app-pub-0000000000000000\/0000000001`/);
-  assert.match(f.sent[0]!.content, /## 🤖 Android\n합계 [^\n]+\n1\. 피드 배너/);
+  assert.match(f.sent[0]!.content, /애드유닛 ID : `ca-app-pub-0000000000000000\/0000000001`/);
+  assert.match(f.sent[0]!.content, /## 🤖 Android\n합계 [^\n]+\n1\. \(NativeAd\) 피드 배너/);
   assert.match(f.sent[0]!.content, /최근 14일 추이 · 11\/12 → 11\/25/);
   assert.match(f.sent[0]!.content, /수익 합계 ₩1,000/);
   assert.match(f.sent[0]!.content, /누적 예상 수익 \(2026-08-04~2026-11-25\)/);
-  assert.match(f.sent[0]!.content, /CTR 2.00% · Show rate 80.00% · Match rate 50.00%/);
+  assert.match(f.sent[0]!.content, /CTR : 2.00%\n   - Show rate : 80.00%\n   - Match rate : 50.00%/);
   assert.equal(f.sent[0]!.webhook, "/api/webhooks/1/yeobee");
   assert.equal(f.sent[1]!.webhook, "/api/webhooks/2/bandalart");
   assert.deepEqual(f.rows(), [

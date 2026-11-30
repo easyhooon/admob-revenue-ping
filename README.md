@@ -21,21 +21,33 @@ AdMob Reporting API ──> 지면별 수익·일별 추이 집계 ──> Disco
 
 🤖 Android
 합계 US$0.58 · 노출 160회 · eCPM US$3.63 · 14일 eCPM US$2.67
-1. 기록 완료 전면 · US$0.48 · 노출 60회 · eCPM US$8.00
-   CTR 10.00% · Show rate 75.00% · Match rate 80.00%
-   ID ca-app-pub-0000000000000000/0000000001
-2. 홈 배너 · US$0.10 · 노출 100회 · eCPM US$1.00
-   CTR 2.00% · Show rate 83.33% · Match rate 75.00%
-   ID ca-app-pub-0000000000000000/0000000004
+1. (Interstitial) demo\_trip\_register
+   - 수익 : US$0.48
+   - CTR : 10.00%
+   - Show rate : 75.00%
+   - Match rate : 80.00%
+   - 애드유닛 ID : ca-app-pub-0000000000000000/0000000001
+2. (NativeAd) demo\_native\_exit\_dialog
+   - 수익 : US$0.10
+   - CTR : 2.00%
+   - Show rate : 83.33%
+   - Match rate : 75.00%
+   - 애드유닛 ID : ca-app-pub-0000000000000000/0000000004
 
 🍎 iOS
 합계 US$0.36 · 노출 500회 · eCPM US$0.72 · 14일 eCPM US$0.55
-1. 홈 배너 · US$0.24 · 노출 300회 · eCPM US$0.80
-   CTR 3.00% · Show rate 85.71% · Match rate 87.50%
-   ID ca-app-pub-0000000000000000/0000000002
-2. 상세 배너 · US$0.12 · 노출 200회 · eCPM US$0.60
-   CTR 1.50% · Show rate 90.91% · Match rate 91.67%
-   ID ca-app-pub-0000000000000000/0000000003
+1. (Banner) demo\_home\_banner
+   - 수익 : US$0.24
+   - CTR : 3.00%
+   - Show rate : 85.71%
+   - Match rate : 87.50%
+   - 애드유닛 ID : ca-app-pub-0000000000000000/0000000002
+2. (MREC) demo\_detail\_rectangle
+   - 수익 : US$0.12
+   - CTR : 1.50%
+   - Show rate : 90.91%
+   - Match rate : 91.67%
+   - 애드유닛 ID : ca-app-pub-0000000000000000/0000000003
 
 📈 최근 14일 추이 · 9/4 → 9/17
 수익 합계 US$6.89 · 기간 eCPM US$0.94
@@ -44,6 +56,8 @@ AdMob Reporting API ──> 지면별 수익·일별 추이 집계 ──> Disco
 US$72.43 / US$100.00 (72.4%) · 목표까지 US$27.57
 _월말 확정액·실제 지급 잔액과 다를 수 있습니다._
 ```
+
+지면 제목은 `(광고 포맷) AdMob 등록명`입니다. 300×250 전용 배너를 MREC로 표시하려면 로컬 `config.json` 또는 Worker의 `ACCOUNTS` 계정 항목에 `"mrecAdUnitIds": ["ca-app-pub-0000000000000000/0000000003"]`처럼 해당 ID를 지정하세요.
 
 각 지면에는 광고 단위 ID 전체(`ca-app-pub-…/…`)를 표시합니다. Android와 iOS 섹션마다 합계와 수익순 상위 지면을 표시합니다. 각 플랫폼에서 최대 5개까지 표시하고, Discord 메시지 길이에 맞춰 나머지 지면은 플랫폼 안에서 합산합니다. CTR은 클릭수 ÷ 노출수, Show rate는 노출수 ÷ 일치 요청수, Match rate는 일치 요청수 ÷ 광고 요청수입니다. 기타 지면도 건수를 합친 뒤 계산합니다. 분모가 0이거나 필요한 값이 없으면 `—`로 표시합니다.
 
