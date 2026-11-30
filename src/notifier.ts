@@ -140,7 +140,8 @@ export function formatMessage(notification: RevenueNotification): string {
   for (let limit = Math.min(5, units.length); limit >= 0; limit--) {
     const positions = units.slice(0, limit).map((row, index) => {
       const name = displayLabel(row.adUnitName || "미분류 지면");
-      return `${index + 1}. ${name} (${displayLabel(row.platform)}) · ${metrics(row)}\n   ${placementRates([row])}`;
+      const idLine = row.adUnitId ? "\n   ID `" + row.adUnitId + "`" : "";
+      return `${index + 1}. ${name} (${displayLabel(row.platform)}) · ${metrics(row)}\n   ${placementRates([row])}${idLine}`;
     });
     if (units.length > limit) {
       const rest = units.slice(limit);

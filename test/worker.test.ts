@@ -94,7 +94,7 @@ async function fixture(options: FixtureOptions = {}) {
     assert.deepEqual(spec.metrics, daily
       ? ["ESTIMATED_EARNINGS", "IMPRESSIONS", "CLICKS", "MATCHED_REQUESTS", "AD_REQUESTS"]
       : ["ESTIMATED_EARNINGS", "IMPRESSIONS"]);
-    const breakdown = daily ? { AD_UNIT: { value: "unit", displayLabel: "피드 배너" } } : { DATE: { value: "20261125" } };
+    const breakdown = daily ? { AD_UNIT: { value: "ca-app-pub-0000000000000000/0000000001", displayLabel: "피드 배너" } } : { DATE: { value: "20261125" } };
     return Response.json([
       { header: {} },
       {
@@ -116,6 +116,7 @@ test("계정마다 전날 수익을 한 번 보내고, 같은 날 다시 실행�
   assert.deepEqual(await runAdMobWorker(f.env, f.fetcher, NOW), { 여비: "sent", 반다라트: "sent" });
   assert.equal(f.sent.length, 2);
   assert.match(f.sent[0]!.content, /AdMob 일일 수익 — 11월 25일/);
+  assert.match(f.sent[0]!.content, /ID `ca-app-pub-0000000000000000\/0000000001`/);
   assert.match(f.sent[0]!.content, /피드 배너 \(Android\)/);
   assert.match(f.sent[0]!.content, /최근 7일 추이 · 11\/19 → 11\/25/);
   assert.match(f.sent[0]!.content, /수익 합계 ₩1,000/);

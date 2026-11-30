@@ -18,6 +18,7 @@ export interface AppRevenue {
   matchedRequests?: number;
   adRequests?: number;
   adUnitName?: string;
+  adUnitId?: string;
   date?: string; // AdMob DATE dimension, YYYYMMDD
   appId: string;
   appName: string;
@@ -123,7 +124,8 @@ export function parseReport(envelopes: ReportEnvelope[]): AppRevenue[] {
     const impressions = row.metricValues?.IMPRESSIONS;
     return [{
       ...(row.dimensionValues?.AD_UNIT && {
-        adUnitName: row.dimensionValues.AD_UNIT.displayLabel || row.dimensionValues.AD_UNIT.value || "이름 없는 지면",
+        adUnitName: row.dimensionValues.AD_UNIT.displayLabel || "이름 없는 지면",
+        ...(row.dimensionValues.AD_UNIT.value && { adUnitId: row.dimensionValues.AD_UNIT.value }),
       }),
       ...(row.dimensionValues?.DATE?.value && { date: row.dimensionValues.DATE.value }),
       ...(row.metricValues?.CLICKS && { clicks: metricNumber(row.metricValues.CLICKS, "integer") }),

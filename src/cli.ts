@@ -32,10 +32,10 @@ if (command === "demo") {
     cumulativeEarningsMicros: 72_430_000,
     payoutTargetMicros: 100_000_000,
     apps: [
-      { ...app("Android", 480_000, 60), adUnitName: "기록 완료 전면", clicks: 6, matchedRequests: 80, adRequests: 100 },
-      { ...app("iOS", 240_000, 300), adUnitName: "홈 배너", clicks: 9, matchedRequests: 350, adRequests: 400 },
-      { ...app("iOS", 120_000, 200), adUnitName: "상세 배너", clicks: 3, matchedRequests: 220, adRequests: 240 },
-      { ...app("Android", 100_000, 100), adUnitName: "홈 배너", clicks: 2, matchedRequests: 120, adRequests: 160 },
+      { ...app("Android", 480_000, 60), adUnitName: "기록 완료 전면", adUnitId: "ca-app-pub-0000000000000000/0000000001", clicks: 6, matchedRequests: 80, adRequests: 100 },
+      { ...app("iOS", 240_000, 300), adUnitName: "홈 배너", adUnitId: "ca-app-pub-0000000000000000/0000000002", clicks: 9, matchedRequests: 350, adRequests: 400 },
+      { ...app("iOS", 120_000, 200), adUnitName: "상세 배너", adUnitId: "ca-app-pub-0000000000000000/0000000003", clicks: 3, matchedRequests: 220, adRequests: 240 },
+      { ...app("Android", 100_000, 100), adUnitName: "홈 배너", adUnitId: "ca-app-pub-0000000000000000/0000000004", clicks: 2, matchedRequests: 120, adRequests: 160 },
     ],
   };
   console.log(formatMessage(demo));
