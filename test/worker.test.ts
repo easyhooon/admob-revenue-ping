@@ -64,6 +64,8 @@ async function fixture(options: FixtureOptions = {}) {
       return Response.json({ access_token: `access-${body.get("refresh_token")}`, expires_in: 3599 });
     }
     if (url.hostname === "discord.com") {
+      assert.equal(new Headers(init?.headers).get("user-agent"), "DiscordBot (https://github.com/easyhooon/admob-revenue-ping, 0.1.0)");
+      assert.equal(new Headers(init?.headers).has("content-type"), false);
       if (options.discordThrows) throw new DOMException("timed out", "TimeoutError");
       assert.ok(init?.body instanceof FormData);
       assert.ok(init.body.get("files[0]") instanceof Blob);

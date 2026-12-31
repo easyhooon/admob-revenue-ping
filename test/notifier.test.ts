@@ -59,6 +59,8 @@ test("상위 5개 뒤에는 나머지 지면 합계와 가중 eCPM을 표시한�
 test("Discord 웹훅에 본문과 PNG를 한 요청으로 전송한다", async () => {
   const fetcher = async (_url: string | URL | Request, init?: RequestInit) => {
     const request = new Request("https://example.test/webhook", init);
+    assert.equal(request.headers.get("user-agent"), "DiscordBot (https://github.com/easyhooon/admob-revenue-ping, 0.1.0)");
+    assert.match(request.headers.get("content-type") ?? "", /^multipart\/form-data;\s*boundary=/);
     const form = await request.formData();
     const body = JSON.parse(String(form.get("payload_json")));
     assert.match(body.content, /AdMob 일일 수익/);

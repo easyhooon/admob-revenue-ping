@@ -1,6 +1,6 @@
 import { AdMobClient, type AdMobAuth } from "./admob.js";
 import { dateKey, previousDate } from "./date.js";
-import { discordForm, formatMessage } from "./notifier.js";
+import { DISCORD_USER_AGENT, discordForm, formatMessage } from "./notifier.js";
 import { collectNotification } from "./report.js";
 import { parseReportSettings, type ReportSettings } from "./settings.js";
 
@@ -259,6 +259,7 @@ function discordWebhookUrl(raw: string, secretName: string): URL {
 async function sendDiscord(url: URL, body: FormData, fetcher: typeof fetch): Promise<void> {
   const response = await fetcher(url, {
     method: "POST",
+    headers: { "user-agent": DISCORD_USER_AGENT },
     body,
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
