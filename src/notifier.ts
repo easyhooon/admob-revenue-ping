@@ -2,6 +2,9 @@ import type { AppRevenue } from "./admob.js";
 import { TREND_DAYS, dateKey, type CalendarDate } from "./date.js";
 import { renderTrendChart } from "./trend-chart.js";
 
+// Discord HTTP API requires a descriptive, honest client User-Agent.
+export const DISCORD_USER_AGENT = "DiscordBot (https://github.com/easyhooon/admob-revenue-ping, 0.1.0)";
+
 export interface RevenueNotification {
   date: CalendarDate;
   currencyCode: string;
@@ -27,6 +30,7 @@ export class DiscordNotifier implements Notifier {
   async send(notification: RevenueNotification): Promise<void> {
     const response = await this.fetcher(this.webhookUrl, {
       method: "POST",
+      headers: { "user-agent": DISCORD_USER_AGENT },
       body: await discordForm(notification),
     });
     if (!response.ok) {
