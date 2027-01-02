@@ -3,7 +3,7 @@ import { renderTrendChart } from "./trend-chart.js";
 import { AdMobClient } from "./admob.js";
 import { loadConfig } from "./config.js";
 import { authorize, authorizedClient } from "./oauth.js";
-import { DiscordNotifier, formatMessage } from "./notifier.js";
+import { DiscordNotifier, formatDiscordRevenue } from "./notifier.js";
 import { runOnce } from "./run.js";
 
 const command = process.argv[2] ?? "once";
@@ -43,7 +43,7 @@ if (command === "demo") {
       { ...app("Android", 100_000, 100), adFormat: "NATIVE", adUnitName: "demo_native_exit_dialog", adUnitId: "ca-app-pub-0000000000000000/0000000004", clicks: 2, matchedRequests: 120, adRequests: 160 },
     ],
   };
-  console.log(formatMessage(demo));
+  console.log(JSON.stringify(formatDiscordRevenue(demo), null, 2));
   const chartPath = process.argv[3];
   if (chartPath) await writeFile(chartPath, new Uint8Array(await (await renderTrendChart(demo)).arrayBuffer()));
 } else if (command === "auth") {

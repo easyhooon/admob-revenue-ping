@@ -1,6 +1,6 @@
 import { AdMobClient, type AdMobAuth } from "./admob.js";
 import { dateKey, previousDate } from "./date.js";
-import { DISCORD_USER_AGENT, discordForm, formatMessage } from "./notifier.js";
+import { DISCORD_USER_AGENT, formatDiscordRevenue } from "./notifier.js";
 import { collectNotification } from "./report.js";
 import { parseReportSettings, type ReportSettings } from "./settings.js";
 
@@ -145,11 +145,11 @@ async function runAccount(
   // 보고서 조회가 실패하면 D1에 아무것도 쓰지 않으므로 같은 날 다음 Cron(wrangler.jsonc의 재시도 시각)이 다시 시도한다.
   const notification = await collectNotification(account, client, info, date);
   if (dryRun) {
-    console.log(`[DRY_RUN] AdMob ${account.name} ${key} 메시지:\n${formatMessage(notification)}`);
+    console.log(`[DRY_RUN] AdMob ${account.name} ${key} 메시지:\n${JSON.stringify(formatDiscordRevenue(notification))}`);
     return "dry-run";
   }
 
-  const post = await discordForm(notification);
+  const post = JSON.stringify(formatDiscordRevenue(notification));
 
   // 같은 날짜를 동시에 처리하는 실행(Cron 재시도 등)이 있어도 INSERT OR IGNORE는 하나만 성공한다.
   // 보내기 전에 SENDING으로 기록해, 전송 후 기록 전에 실행이 끊겨도 다음 실행이 다시 보내지 않는다.
@@ -256,10 +256,10 @@ function discordWebhookUrl(raw: string, secretName: string): URL {
   return url;
 }
 
-async function sendDiscord(url: URL, body: FormData, fetcher: typeof fetch): Promise<void> {
+async function sendDiscord(url: URL, body: string, fetcher: typeof fetch): Promise<void> {
   const response = await fetcher(url, {
     method: "POST",
-    headers: { "user-agent": DISCORD_USER_AGENT },
+    headers: { "user-agent": DISCORD_USER_AGENT, "content-type": "application/json" },
     body,
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });

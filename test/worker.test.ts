@@ -65,16 +65,19 @@ async function fixture(options: FixtureOptions = {}) {
     }
     if (url.hostname === "discord.com") {
       assert.equal(new Headers(init?.headers).get("user-agent"), "DiscordBot (https://github.com/easyhooon/admob-revenue-ping, 0.1.0)");
-      assert.equal(new Headers(init?.headers).has("content-type"), false);
+      assert.equal(new Headers(init?.headers).get("content-type"), "application/json");
       if (options.discordThrows) throw new DOMException("timed out", "TimeoutError");
-      assert.ok(init?.body instanceof FormData);
-      assert.ok(init.body.get("files[0]") instanceof Blob);
-      const body = JSON.parse(String(init.body.get("payload_json"))) as { content: string; allowed_mentions: unknown };
+      assert.equal(typeof init?.body, "string");
+      const body = JSON.parse(String(init?.body));
       assert.deepEqual(body.allowed_mentions, { parse: [] });
+      assert.equal(body.embeds.length,1);
+      assert.equal(body.content,undefined);
+      assert.equal(body.attachments,undefined);
+      assert.equal(body.embeds[0].image,undefined);
       assert.equal(url.searchParams.get("wait"), "true");
       const publisher = url.pathname.includes("yeobee") ? "pub-111" : "pub-222";
       const status = options.discordStatus?.(publisher) ?? 200;
-      if (status === 200) sent.push({ webhook: url.pathname, content: body.content });
+      if (status === 200) sent.push({ webhook: url.pathname, content: [body.embeds[0].title, body.embeds[0].description, ...body.embeds[0].fields.map((f: {name:string;value:string})=>`${f.name}\n${f.value}`)].join("\n") });
       return new Response("{}", { status });
     }
     assert.equal(url.hostname, "admob.googleapis.com");
@@ -120,13 +123,14 @@ test("계정마다 전날 수익을 한 번 보내고, 같은 날 다시 실행�
   const f = await fixture();
   assert.deepEqual(await runAdMobWorker(f.env, f.fetcher, NOW), { 여비: "sent", 반다라트: "sent" });
   assert.equal(f.sent.length, 2);
-  assert.match(f.sent[0]!.content, /AdMob 일일 수익 — 11월 25일/);
-  assert.match(f.sent[0]!.content, /애드유닛 ID : `ca-app-pub-0000000000000000\/0000000001`/);
-  assert.match(f.sent[0]!.content, /## 🤖 Android\n합계 [^\n]+\n1\. \(NativeAd\) 피드 배너/);
-  assert.match(f.sent[0]!.content, /최근 14일 추이 · 11\/12 → 11\/25/);
-  assert.match(f.sent[0]!.content, /수익 합계 ₩1,000/);
-  assert.match(f.sent[0]!.content, /누적 예상 수익 \(2026-08-04~2026-11-25\)/);
-  assert.match(f.sent[0]!.content, /CTR : 2.00%\n   - Show rate : 80.00%\n   - Match rate : 50.00%/);
+  assert.match(f.sent[0]!.content, /AdMob 일일 수익 · 11월 25일/);
+  assert.doesNotMatch(f.sent[0]!.content, /ca-app-pub|애드유닛 ID/);
+  assert.match(f.sent[0]!.content, /Android\n/);
+  assert.match(f.sent[0]!.content, /NativeAd · 피드 배너/);
+  assert.match(f.sent[0]!.content, /최근 14일 · 11\/12–11\/25/);
+  assert.match(f.sent[0]!.content, /₩1,000/);
+  assert.match(f.sent[0]!.content, /누적 예상 수익 · 2026-08-04부터/);
+  assert.match(f.sent[0]!.content, /CTR 2\.00% · Show 80\.00% · Match 50\.00%/);
   assert.equal(f.sent[0]!.webhook, "/api/webhooks/1/yeobee");
   assert.equal(f.sent[1]!.webhook, "/api/webhooks/2/bandalart");
   assert.deepEqual(f.rows(), [
