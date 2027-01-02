@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DiscordNotifier, formatMessage } from "../src/notifier.js";
+import { DiscordNotifier, formatDiscordRevenue, formatMessage } from "../src/notifier.js";
 import { dailyTrendPoints } from "../src/trend-chart.js";
 
 const notification = {
@@ -56,23 +56,57 @@ test("상위 5개 뒤에는 나머지 지면 합계와 가중 eCPM을 표시한�
   assert.ok(message.length <= 2000);
 });
 
-test("Discord 웹훅에 본문과 PNG를 한 요청으로 전송한다", async () => {
+test("Discord 웹훅은 이미지 없는 단일 JSON 카드만 전송한다", async () => {
   const fetcher = async (_url: string | URL | Request, init?: RequestInit) => {
     const request = new Request("https://example.test/webhook", init);
     assert.equal(request.headers.get("user-agent"), "DiscordBot (https://github.com/easyhooon/admob-revenue-ping, 0.1.0)");
-    assert.match(request.headers.get("content-type") ?? "", /^multipart\/form-data;\s*boundary=/);
-    const form = await request.formData();
-    const body = JSON.parse(String(form.get("payload_json")));
-    assert.match(body.content, /AdMob 일일 수익/);
+    assert.equal(request.headers.get("content-type"), "application/json");
+    const body = await request.json();
+    assert.equal(body.embeds.length, 1);
+    assert.match(body.embeds[0].title, /AdMob 일일 수익/);
     assert.deepEqual(body.allowed_mentions, { parse: [] });
-    const file = form.get("files[0]");
-    assert.ok(file instanceof File);
-    assert.equal(file.name, body.attachments[0].filename);
-    assert.equal(file.type, "image/png");
-    assert.deepEqual([...new Uint8Array(await file.slice(0, 8).arrayBuffer())], [137, 80, 78, 71, 13, 10, 26, 10]);
+    assert.equal(body.content, undefined);
+    assert.equal(body.attachments, undefined);
+    assert.equal(body.embeds[0].image, undefined);
+    assert.equal(body.embeds[0].thumbnail, undefined);
+    assert.deepEqual(body, formatDiscordRevenue(notification));
     return new Response(null, { status: 204 });
   };
   await new DiscordNotifier("https://example.test/webhook", fetcher).send(notification);
+});
+
+test("카드는 합계·가중 eCPM·플랫폼·상위 지면·14일/누적을 짧게 표시한다", () => {
+  const apps = notification.apps.map(r=>({ ...r, adUnitName: "홈 배너", adUnitId: "ca-app-pub-demo/0", adFormat: "BANNER" }));
+  const embed = formatDiscordRevenue({ ...notification, apps }).embeds[0];
+  assert.match(embed.description, /₩12,430.*노출 18,420회.*eCPM ₩675/);
+  assert.match(embed.fields.find(f=>f.name==="Android")!.value, /₩8,210.*eCPM ₩667.*\n14일 eCPM ₩600/);
+  assert.match(embed.fields.find(f=>f.name==="iOS")!.value, /₩4,220.*eCPM ₩690.*\n14일 eCPM ₩500/);
+  assert.match(embed.fields.find(f=>f.name.includes("최근 14일"))!.value, /₩80,000.*eCPM ₩571/);
+  assert.match(embed.fields.find(f=>f.name.includes("누적"))!.value, /₩72,430.*₩100,000.*72\.4%.*₩27,570/);
+  assert.doesNotMatch(JSON.stringify(embed), /ca-app-pub|애드유닛 ID/);
+  assert.equal(embed.url, "https://admob.google.com/");
+});
+
+test("많은 지면·긴 유니코드 제목도 최대 3개와 기타 합계로 제한한다", () => {
+  const apps=Array.from({length: 40},(_,i)=>({...notification.apps[0]!,adUnitName:`${"*_🐱".repeat(80)}${i}`,adFormat:"UNKNOWN".repeat(70),earningsMicros:(i+1)*1_000_000,impressions:i+1}));
+  const embed=formatDiscordRevenue({...notification,apps}).embeds[0];
+  assert.equal(embed.fields.length,5);
+  const placements=embed.fields.find(f=>f.name.includes("상위"))!.value;
+  assert.match(placements,/기타 37개/);
+  assert.equal((placements.match(/CTR /g)??[]).length,3);
+  assert.ok(embed.fields.every(f=>f.value.length<=1024 && f.name.length<=256));
+  assert.ok(embed.description.length<=4096);
+  assert.ok([embed.title,embed.description,embed.footer.text,...embed.fields.flatMap(f=>[f.name,f.value])].join("").length<=6000);
+});
+
+test("데이터 누락과 실제 0을 분리하고 비율 분모가 없으면 대시를 표시한다", () => {
+  const empty=formatDiscordRevenue({...notification,apps:[],trendRows:[]}).embeds[0];
+  assert.match(empty.description,/이 날짜 데이터가 없습니다/);
+  assert.equal(empty.fields.find(f=>f.name.startsWith("최근"))!.value,"데이터 없음");
+  const row={...notification.apps[0]!,earningsMicros:0,impressions:0,matchedRequests:0,adRequests:10,clicks:0};
+  const zero=formatDiscordRevenue({...notification,apps:[row]}).embeds[0];
+  assert.match(zero.description,/₩0.*노출 0회.*eCPM —/);
+  assert.match(zero.fields.find(f=>f.name.includes("상위"))!.value,/CTR — · Show — · Match 0\.00%/);
 });
 
 test("Discord가 오류를 반환하면 전송 실패로 처리한다", async () => {

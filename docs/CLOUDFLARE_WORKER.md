@@ -8,7 +8,7 @@ Cron 00:10·01:10·02:10 UTC (09:10 KST, 재시도 2회)
        ├─ 계정마다: refresh token → oauth2.googleapis.com/token → access token
        ├─ AdMob API: 계정 정보(보고 시간대) → 어제·최근 7일·누적 보고서
        ├─ D1 admob_sends: (게시자 ID, 날짜) 행이 있으면 건너뜀
-       └─ Discord 웹훅 (계정별 채널)
+       └─ Discord JSON Embed 카드 (계정별 채널, 이미지 없음)
 ```
 
 | 항목 | 값 |
@@ -102,7 +102,7 @@ sed -n 's/^BANDALART_ADMOB_WEBHOOK_URL=//p' "$B/admob.env" | tr -d '\n' | npx wr
    ```
 `DRY_RUN`을 빠뜨리거나 `"1"`처럼 다르게 쓰면 실제로 보낸다(로컬 D1은 비어 있다). 그래서 웹훅을 더미 URL로 둔다.
 
-3. 로그에 `[DRY_RUN] AdMob 여비 …` 메시지 두 개와 `AdMob cron {"여비":"dry-run","반다라트":"dry-run"}`가 나오면 정상이다. 확인 후 `dev.vars`를 지운다.
+3. 로그에 `[DRY_RUN] AdMob 여비 …` 카드 JSON 두 개와 `AdMob cron {"여비":"dry-run","반다라트":"dry-run"}`가 나오면 정상이다. 확인 후 `dev.vars`를 지운다.
 
 배포 후 상태 (첫 Cron 뒤 `cpuTime`이 무료 한도 10ms 안인지 본다):
 
